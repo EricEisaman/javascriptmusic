@@ -20,7 +20,7 @@ import init, {
 
 let wasmReady = false;
 
-const wasmInit = init(new URL('./wasm-lib/wasm_lib_bg.wasm', self.location.origin));
+const wasmInit = init(new URL('./wasm-lib/wasm_lib_bg.wasm', self.location.href));
 
 async function ensureWasm() {
     if (!wasmReady) {
@@ -30,7 +30,7 @@ async function ensureWasm() {
 }
 
 function extractContractId(path) {
-    const match = path.match(/^\/near-repo\/([^/]+?)\.git\//);
+    const match = path.match(/\/near-repo\/([^/]+?)\.git\//);
     return match ? match[1] : null;
 }
 
@@ -63,7 +63,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
-    if (!url.pathname.startsWith('/near-repo/')) return;
+    if (!url.pathname.includes('/near-repo/')) return;
 
     event.respondWith(
         handleGitRequest(event.request, url).catch(err => {

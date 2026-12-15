@@ -3,7 +3,7 @@ import { toggleSpinner } from '../common/ui/progress-spinner.js';
 import { modal, modalPrompt } from '../common/ui/modal.js';
 
 async function registerNearGitServiceWorker() {
-    await navigator.serviceWorker.register('/near-git-sw.js', { type: 'module' });
+    await navigator.serviceWorker.register(new URL('../near-git-sw.js', import.meta.url), { type: 'module' });
     await navigator.serviceWorker.ready;
 
     if (!navigator.serviceWorker.controller) {
