@@ -3,7 +3,7 @@ let stderr;
 let captureOutput = false;
 let currentRepoDir;
 const CONFIG_FILE = 'wasmmusic.config.json';
-const WASM_GIT_BASE_URL = 'https://cdn.jsdelivr.net/npm/wasm-git@0.0.17/';
+const WASM_GIT_BASE_URL = new URL('../wasm-git/', self.location.href).href;
 const OPFS_MOUNT = '/opfs';
 
 // Which OPFS directory a command operates on. The client sends `repoName`
