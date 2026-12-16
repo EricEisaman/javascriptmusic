@@ -138,6 +138,11 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
       opacity: 1 !important;
       -webkit-text-fill-color: #e6e8ec !important;
     }
+
+    /* No shader panel, no overlap */
+    #shadereditor { display: none !important; width: 0 !important; min-width: 0 !important; max-width: 0 !important; flex: 0 0 0 !important; overflow: hidden !important; visibility: hidden !important; }
+    .editors { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; overflow: hidden !important; }
+    .editor { flex: 1 1 0 !important; min-width: 0 !important; max-width: none !important; overflow: hidden !important; position: relative !important; }
   </style>
   <div class="toolbar">
     <button id="startaudiobutton" onclick="startaudio()" disabled title="start synth">&#x25B6;</button>
