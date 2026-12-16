@@ -129,7 +129,7 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
   <input id="timeindicator" type="range" value="0" min="0" max="180000" />
 
   <div class="footer">
-    webassembly music experiment - (c) 2019-<span id="copyrighttoyear"></span>&nbsp;peter salomonsen
+    <span id="copyrighttoyear" style="display: none"></span>
     <span style="flex-grow: 1"></span>
     <span id="timespan"></span>
   </div>
