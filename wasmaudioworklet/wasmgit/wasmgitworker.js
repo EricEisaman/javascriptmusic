@@ -30,6 +30,15 @@ globalThis.wasmGitModuleOverrides = {
     if (captureOutput) {
       stderr += text + '\n';
     }
+    // Unborn HEAD: a repo with no commits has no refs/heads/master yet.
+    // Every git command that looks up HEAD prints this, and the worker
+    // already handles it (empty log/diff, clone fallback). Swallow it here
+    // so it never spams the console, no matter which command triggered it.
+    // All other libgit2 errors still go to console.
+    if (text.indexOf("reference 'refs/heads/master' not found") !== -1 ||
+        text.indexOf("reference 'refs/heads/main' not found") !== -1) {
+      return;
+    }
     console.error(text);
   }
 };

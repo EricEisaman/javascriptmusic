@@ -348,6 +348,14 @@ export function initAudioWorkletNode(componentRoot) {
         }
 
         // support https://pypi.org/project/midi-websocket-server/ (useful for firefox)
+        // Opt-in only: USB MIDI via requestMIDIAccess above is NOT touched.
+        // This localhost:8765 fallback dialed on every load and the browser
+        // logged each failure. Enable with ?midiws=1 or localStorage jm_midiws=1.
+        // Localhost dev still auto-connects.
+        const _midiWsParams = new URLSearchParams(location.search);
+        const _midiWsOptedIn = _midiWsParams.get('midiws') === '1' || (typeof localStorage !== 'undefined' && localStorage.getItem('jm_midiws') === '1');
+        const _midiWsLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (_midiWsOptedIn || _midiWsLocal) {
         const midiws = new WebSocket('ws://localhost:8765');
         midiws.onmessage = (wsmsg) => {
             const msg = { data: JSON.parse(wsmsg.data).content.msg };
@@ -368,6 +376,7 @@ export function initAudioWorkletNode(componentRoot) {
                 onmidi([msgType + channel, msg.data[1], msg.data[2]]);
             }
         };
+        } // end midiws opt-in gate
     }
 
     if (typeof navigator.requestMIDIAccess === 'function') {

@@ -1564,7 +1564,18 @@ export function initStudioAgent(shadowRoot) {
   el('studioagentaccount').addEventListener('click', openNearaiAccount);
 
   loadSession(); // restore prior conversation from the OPFS repo (if any)
-  connect();
+  // Opt-in only on production: do not dial localhost:17891 on every load.
+  // The browser logs each failed WebSocket as a console error, and most
+  // visitors never run the local agent. Auto-connect only on localhost
+  // (dev) or when opted in via ?studio=1 or localStorage jm_studio=1.
+  // Manual use still works: sending a message or /connect calls connect()
+  // directly (lines ~1016, ~1264) and bypasses this gate.
+  {
+    const _studioParams = new URLSearchParams(location.search);
+    const _studioOptedIn = _studioParams.get('studio') === '1' || (typeof localStorage !== 'undefined' && localStorage.getItem('jm_studio') === '1');
+    const _studioLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (_studioOptedIn || _studioLocal) connect();
+  }
 
   // Test hook: lets e2e specs invoke the agent's browser tools exactly as a
   // tool_call from the server would (e.g. write_faust editor-refresh spec).

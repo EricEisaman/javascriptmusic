@@ -40,8 +40,21 @@ class ClaudeBridgeClient {
         this.identity = null; // { origin, repoName }
     }
 
-    start() {
+    start(force) {
         if (this.ws) return;
+        // Production (GitHub Pages) must not dial localhost on every load:
+        // the browser logs each failed WebSocket as a console error, and most
+        // visitors never run the local relay. Auto-connect only on localhost
+        // (dev) or when explicitly opted in via ?bridge=1 or localStorage.
+        // Opt-in on Pages: load once with ?bridge=1, or run
+        // localStorage.setItem('jm_bridge','1') in the console, then reload.
+        // Manual start still works: claudeBridge.start(true).
+        if (!force) {
+            const params = new URLSearchParams(location.search);
+            const optedIn = params.get('bridge') === '1' || (typeof localStorage !== 'undefined' && localStorage.getItem('jm_bridge') === '1');
+            const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+            if (!optedIn && !isLocal) return;
+        }
         this._connect();
     }
 
