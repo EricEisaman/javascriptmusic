@@ -375,7 +375,12 @@ onmessage = async (msg) => {
   } else if (msg.data.command === 'diff') {
     try {
       await callAndCaptureOutput(['status']);
-      if (stdout.indexOf('On branch Not currently on any branch') === -1) {
+      if (stdout.indexOf('No commits yet') !== -1) {
+        // Unborn HEAD: refs/heads/master does not exist yet, so `diff HEAD`
+        // would print "reference 'refs/heads/master' not found". Empty diff
+        // is the honest answer, same as the caught path returned before.
+        stdout = '';
+      } else if (stdout.indexOf('On branch Not currently on any branch') === -1) {
         await callAndCaptureOutput(['diff', 'HEAD']);
       }
     } catch (e) {
@@ -477,8 +482,15 @@ onmessage = async (msg) => {
     // the honest answer for a repo with no commits, which is what git_log's own
     // `|| '(no commits yet)'` was already written to expect.
     try {
-      await callAndCaptureOutput(['log']);
-      postMessage({ log: stdout });
+      await callAndCaptureOutput(['status']);
+      if (stdout.indexOf('No commits yet') !== -1) {
+        // Unborn HEAD: skip `log` so libgit2 does not print
+        // "reference 'refs/heads/master' not found". Empty log is honest.
+        postMessage({ log: '' });
+      } else {
+        await callAndCaptureOutput(['log']);
+        postMessage({ log: stdout });
+      }
     } catch (e) {
       postMessage({ log: '', error: stderr || (e && e.message) || String(e) });
     }
