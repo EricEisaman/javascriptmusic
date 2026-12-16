@@ -63,13 +63,18 @@ const lgPromise = (async () => {
   try { FS.mkdir('/home'); } catch (e) { }
   try { FS.mkdir('/home/web_user'); } catch (e) { }
 
-  // Create OPFS backend and mount point
-  const backend = lg._lg2_create_opfs_backend();
-  try {
-    lg.ccall('lg2_create_directory', 'number',
-      ['string', 'number', 'number'],
-      [OPFS_MOUNT, 0o777, backend]);
-  } catch (e) { }
+  // JSPI: /opfs is already created by the library at preRun (OPFS.init).
+  // No backend handle exists in this build.
+  if (typeof lg._lg2_create_opfs_backend === 'function') {
+    const backend = lg._lg2_create_opfs_backend();
+    try {
+      lg.ccall('lg2_create_directory', 'number',
+        ['string', 'number', 'number'],
+        [OPFS_MOUNT, 0o777, backend]);
+    } catch (e) { }
+  } else {
+    try { FS.mkdir(OPFS_MOUNT); } catch (e) { }
+  }
 
   return lg;
 })();
@@ -78,30 +83,30 @@ function ensureChdir(dir) {
   FS.chdir(dir);
 }
 
-function callMainInDir(args) {
+async function callMainInDir(args) {
   if (currentRepoDir) {
     ensureChdir(currentRepoDir);
   }
-  lg.callMain(args);
+  await lg.callMain(args);
 }
 
 onmessage = async (msg) => {
   await lgPromise;
 
-  function callAndCaptureOutput(args) {
+  async function callAndCaptureOutput(args) {
     captureOutput = true;
     stderr = '';
     stdout = '';
-    callMainInDir(args);
+    await callMainInDir(args);
     captureOutput = false;
     if (stderr) {
       throw new Error(stderr);
     }
   }
 
-  function repoHasChanges() {
+  async function repoHasChanges() {
     try {
-      callAndCaptureOutput(['status']);
+      await callAndCaptureOutput(['status']);
     } catch (e) {
 
     }
@@ -150,17 +155,22 @@ onmessage = async (msg) => {
       }
     } catch (_) { /* new file */ }
     if (!identical) {
-      // WASMFS+OPFS does not truncate on writeFile — open with O_TRUNC, write, close
-      const fd = FS.open(msg.data.filename, 577); // O_WRONLY | O_CREAT | O_TRUNC
-      FS.write(fd, data, 0, data.length, 0);
-      FS.close(fd);
+      // JSPI: persist via OPFS helper (MEMFS + OPFS). Direct FS.open/write
+      // stays in MEMFS only and would not survive reload.
+      if (typeof lg.opfsWriteFile === 'function') {
+        await lg.opfsWriteFile(currentRepoDir + '/' + msg.data.filename, data);
+      } else {
+        const fd = FS.open(msg.data.filename, 577); // O_WRONLY | O_CREAT | O_TRUNC
+        FS.write(fd, data, 0, data.length, 0);
+        FS.close(fd);
+      }
       // Caller can opt out of immediate staging (the bridge does), so that
       // bridge-side edits show up as unstaged working-tree changes and the
       // "Discard changes" button can roll them back via `git reset --hard`.
       // Editor saves still stage immediately so the Commit & Sync indicator
       // surfaces the change.
       if (msg.data.stage !== false) {
-        callMainInDir(['add', '--verbose', msg.data.filename]);
+        await callMainInDir(['add', '--verbose', msg.data.filename]);
       }
       // When stage === false (bridge writes), we leave the working-tree
       // change unstaged so "Discard changes" (git reset --hard HEAD) can
@@ -169,7 +179,7 @@ onmessage = async (msg) => {
       // the commit.
       console.log(currentRepoDir, 'persisted via OPFS');
     }
-    postMessage({ dircontents: readdir(), repoHasChanges: repoHasChanges() });
+    postMessage({ dircontents: readdir(), repoHasChanges: await repoHasChanges() });
   } else if (msg.data.command === 'unlinkfile') {
     // Just remove from the working tree; don't touch the index. That leaves
     // tracked deletions as unstaged "deleted" entries, so "Discard changes"
@@ -179,21 +189,25 @@ onmessage = async (msg) => {
     // bridge-initiated deletes don't fail on retry.
     ensureChdir(currentRepoDir);
     try {
-      FS.unlink(msg.data.filename);
+      if (typeof lg.opfsRemoveTree === 'function') {
+        await lg.opfsRemoveTree(currentRepoDir + '/' + msg.data.filename);
+      } else {
+        FS.unlink(msg.data.filename);
+      }
       // The index update is deferred to commit time. commitpullpush
       // calls `add --update .`, which records the deletion since the
       // path no longer exists in the working tree.
       console.log(currentRepoDir, 'unlinked via OPFS', msg.data.filename);
     } catch (_) { /* already gone */ }
-    postMessage({ dircontents: readdir(), repoHasChanges: repoHasChanges() });
+    postMessage({ dircontents: readdir(), repoHasChanges: await repoHasChanges() });
   } else if (msg.data.command === 'dir') {
     postMessage({ id: msg.data.id, dircontents: readdir() });
   } else if (msg.data.command === 'repohaschanges') {
-    postMessage({ repohaschanges: repoHasChanges() });
+    postMessage({ repohaschanges: await repoHasChanges() });
   } else if (msg.data.command === 'commitpullpush') {
-    if (repoHasChanges()) {
-      callMainInDir(['config', 'user.name', username]);
-      callMainInDir(['config', 'user.email', useremail]);
+    if (await repoHasChanges()) {
+      await callMainInDir(['config', 'user.name', username]);
+      await callMainInDir(['config', 'user.email', useremail]);
       // Stage everything dirty in the working tree. lg2's `add` mirrors
       // libgit2's example add.c which only accepts the LONG-form flags
       // (--verbose / --dry-run / --update), not the short ones (-v/-n/-u)
@@ -206,20 +220,20 @@ onmessage = async (msg) => {
       // Both pass through .gitignore so bridge-synced binaries stay out.
       // Reading from the working tree this way means we also catch
       // changes from other OPFS writers, not just our own bridge calls.
-      callMainInDir(['add', '.']);
-      callMainInDir(['add', '--update', '.']);
-      callMainInDir(['commit', '-m', msg.data.commitmessage]);
+      await callMainInDir(['add', '.']);
+      await callMainInDir(['add', '--update', '.']);
+      await callMainInDir(['commit', '-m', msg.data.commitmessage]);
     }
 
     let err = null;
     let httpStatus;
     lastHttpRequest = null;
     try {
-      callAndCaptureOutput(['fetch', 'origin']);
+      await callAndCaptureOutput(['fetch', 'origin']);
       if (stdout.indexOf('Received 0/0 objects') === -1) {
-        callAndCaptureOutput(['merge', 'FETCH_HEAD']);
+        await callAndCaptureOutput(['merge', 'FETCH_HEAD']);
       }
-      callAndCaptureOutput(['push']);
+      await callAndCaptureOutput(['push']);
     } catch (e) {
       err = e.message;
       if (lastHttpRequest) {
@@ -247,6 +261,13 @@ onmessage = async (msg) => {
       currentRepoDir = OPFS_MOUNT + '/' + repoName;
       console.log('synclocal', currentRepoDir);
 
+      // JSPI: MEMFS starts empty — load the persisted OPFS tree first.
+      try {
+        if (typeof lg.opfsLoadTree === 'function') {
+          await lg.opfsLoadTree(currentRepoDir);
+        }
+      } catch (e) { console.log('opfsLoadTree failed', e); }
+
       try {
         const entries = FS.readdir(currentRepoDir);
         if (entries.find(file => file === '.git')) {
@@ -256,7 +277,7 @@ onmessage = async (msg) => {
           // WASMFS+OPFS has no real Unix mode bits — every file stat's as
           // 0o755, so git would otherwise flag every file as a mode change
           // (100644 → 100755) on every diff. Idempotent re-set is fine.
-          try { callMainInDir(['config', 'core.fileMode', 'false']); } catch (_) {}
+          try { await callMainInDir(['config', 'core.fileMode', 'false']); } catch (_) {}
           postMessage({ dircontents: readdir(), repoName });
           console.log(currentRepoDir, 'restored from OPFS');
           restored = true;
@@ -280,7 +301,7 @@ onmessage = async (msg) => {
     currentRepoDir = OPFS_MOUNT + '/' + repoName;
 
     lastHttpRequest = null;
-    callMainInDir(['clone', msg.data.url, currentRepoDir]);
+    await callMainInDir(['clone', msg.data.url, currentRepoDir]);
 
     // A failed clone (unreachable/unregistered remote) leaves no repo behind —
     // libgit2 removes the partial target dir. Detect that instead of blindly
@@ -309,7 +330,7 @@ onmessage = async (msg) => {
     // WASMFS+OPFS reports 0o755 for everything (no real mode bits), so
     // git would surface a 100644 → 100755 mode change for every file
     // without this.
-    try { callMainInDir(['config', 'core.fileMode', 'false']); } catch (_) {}
+    try { await callMainInDir(['config', 'core.fileMode', 'false']); } catch (_) {}
 
     console.log(currentRepoDir, 'persisted via OPFS');
     postMessage({ dircontents: readdir(), repoName });
@@ -327,11 +348,11 @@ onmessage = async (msg) => {
     // Create symlink workaround for WASMFS getcwd() bug
     try { FS.symlink(currentRepoDir, '/' + repoName); } catch (e) { }
     ensureChdir(currentRepoDir);
-    callMainInDir(['init', '.']);
+    await callMainInDir(['init', '.']);
     // Same 0o755 mode-bit workaround as clone/synclocal.
-    try { callMainInDir(['config', 'core.fileMode', 'false']); } catch (_) {}
+    try { await callMainInDir(['config', 'core.fileMode', 'false']); } catch (_) {}
     const originUrl = msg.data.remoteUrl || msg.data.url;
-    try { callMainInDir(['remote', 'add', 'origin', originUrl]); } catch (_) {}
+    try { await callMainInDir(['remote', 'add', 'origin', originUrl]); } catch (_) {}
 
     console.log(currentRepoDir, 'initialized local repo, persisted via OPFS');
     postMessage({ dircontents: readdir(), repoName });
@@ -341,14 +362,14 @@ onmessage = async (msg) => {
     // reloads. `remote set-url` isn't available in every wasm-git build, so
     // remove-then-add for robustness (both are supported). Idempotent.
     ensureChdir(currentRepoDir);
-    try { callMainInDir(['remote', 'remove', 'origin']); } catch (_) { /* no origin yet */ }
-    try { callMainInDir(['remote', 'add', 'origin', msg.data.url]); } catch (_) {}
+    try { await callMainInDir(['remote', 'remove', 'origin']); } catch (_) { /* no origin yet */ }
+    try { await callMainInDir(['remote', 'add', 'origin', msg.data.url]); } catch (_) {}
     postMessage({ id: msg.data.id, dircontents: readdir() });
   } else if (msg.data.command === 'diff') {
     try {
-      callAndCaptureOutput(['status']);
+      await callAndCaptureOutput(['status']);
       if (stdout.indexOf('On branch Not currently on any branch') === -1) {
-        callAndCaptureOutput(['diff', 'HEAD']);
+        await callAndCaptureOutput(['diff', 'HEAD']);
       }
     } catch (e) {
 
@@ -365,9 +386,9 @@ onmessage = async (msg) => {
       // callAndCaptureOutput (not callMainInDir): lg2 reports git failures on
       // stderr without throwing, so only the capturing helper turns them into
       // an error. Skip the merge when the fetch brought nothing, as push does.
-      callAndCaptureOutput(['fetch', 'origin']);
+      await callAndCaptureOutput(['fetch', 'origin']);
       if (stdout.indexOf('Received 0/0 objects') === -1) {
-        callAndCaptureOutput(['merge', 'FETCH_HEAD']);
+        await callAndCaptureOutput(['merge', 'FETCH_HEAD']);
       }
     } catch (e) {
       err = e.message;
@@ -449,7 +470,7 @@ onmessage = async (msg) => {
     // the honest answer for a repo with no commits, which is what git_log's own
     // `|| '(no commits yet)'` was already written to expect.
     try {
-      callAndCaptureOutput(['log']);
+      await callAndCaptureOutput(['log']);
       postMessage({ log: stdout });
     } catch (e) {
       postMessage({ log: '', error: stderr || (e && e.message) || String(e) });
@@ -457,7 +478,7 @@ onmessage = async (msg) => {
   } else {
     const args = msg.data.args || [];
     try {
-      callAndCaptureOutput([msg.data.command, ...args]);
+      await callAndCaptureOutput([msg.data.command, ...args]);
       if (msg.data.id) {
         postMessage({ id: msg.data.id, result: stdout });
       }
