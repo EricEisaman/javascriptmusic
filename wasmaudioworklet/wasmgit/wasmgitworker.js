@@ -55,7 +55,7 @@ let lg;
 let FS;
 
 const lgPromise = (async () => {
-  const lg2mod = await import(WASM_GIT_BASE_URL + 'lg2_opfs.js');
+  const lg2mod = await import(WASM_GIT_BASE_URL + 'lg2_opfs_jspi.js');
   lg = await lg2mod.default();
   FS = lg.FS;
 

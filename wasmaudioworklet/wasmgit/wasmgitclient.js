@@ -11,17 +11,6 @@ async function registerNearGitServiceWorker() {
             navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
         });
     }
-    // GitHub Pages cannot send COOP/COEP, the ServiceWorker adds them to
-    // navigations. This page was loaded before the ServiceWorker could do
-    // that, so reload once to get an isolated document. Guard with
-    // sessionStorage so a browser that still cannot isolate does not loop.
-    if (!self.crossOriginIsolated) {
-        if (!sessionStorage.getItem('coi-reload-done')) {
-            sessionStorage.setItem('coi-reload-done', '1');
-            location.reload();
-            await new Promise(() => {});
-        }
-    }
 }
 
 export const CONFIG_FILE = 'wasmmusic.config.json';
