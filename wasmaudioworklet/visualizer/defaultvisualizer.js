@@ -73,6 +73,10 @@ clearPositions();
 
 export async function initVisualizer(componentRoot) {
     const canvas = componentRoot.querySelector("#glCanvas");
+    canvas.style.opacity = "1";
+    canvas.style.display = "block";
+    canvas.style.zIndex = "0";
+    canvas.style.pointerEvents = "none";
     gl = getGLContext(canvas);
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);

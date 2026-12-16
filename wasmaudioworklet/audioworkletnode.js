@@ -262,6 +262,14 @@ export function initAudioWorkletNode(componentRoot) {
         }
     };
 
+    // Sync visualizer-on class on load so checked box actually shows shader.
+    setTimeout(() => {
+        try {
+            const host = document.querySelector('app-javascriptmusic');
+            const cb = host && host.shadowRoot && host.shadowRoot.getElementById('toggleVisualizerCheckbox');
+            if (cb && cb.checked) window.toggleVisualizer(true);
+        } catch (e) {}
+    }, 200);
     window.setSongPositionMillis = (songPositionMillis) => {
         if (audioworkletnode) {
             audioworkletnode.port.postMessage({ songPositionMillis: songPositionMillis });

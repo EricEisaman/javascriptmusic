@@ -66,6 +66,52 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
     .toolbar label:hover input[type="checkbox"], .subtoolbar label:hover input[type="checkbox"] {
       border-color: #6b7280;
     }
+  
+    /* Top buttons must stay visible */
+    .toolbar button, .subtoolbar button {
+      color: #e6e8ec !important;
+      background: #1a1d24 !important;
+      border: 1px solid #2a2e38 !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+    .toolbar button svg, .subtoolbar button svg {
+      fill: #e6e8ec !important;
+      stroke: #e6e8ec !important;
+      color: #e6e8ec !important;
+    }
+    .toolbar button img, .subtoolbar button img {
+      filter: invert(1) brightness(1.6) !important;
+    }
+    .toolbar button span, .subtoolbar button span {
+      color: inherit !important;
+    }
+    #startaudioworkletbutton, #startaudioworkletbutton * {
+      color: #e6e8ec !important;
+    }
+    /* Shader background must stay behind editors but above host */
+    #glCanvas {
+      z-index: 0 !important;
+      opacity: 1 !important;
+      display: block !important;
+      pointer-events: none !important;
+      position: absolute !important;
+    }
+    .editors, .editor {
+      position: relative;
+      z-index: 1;
+    }
+    #appcontainer.visualizer-on .editors,
+    #appcontainer.visualizer-on .editor,
+    #appcontainer.visualizer-on .CodeMirror,
+    #appcontainer.visualizer-on .CodeMirror-scroll,
+    #appcontainer.visualizer-on .CodeMirror-sizer,
+    #appcontainer.visualizer-on .CodeMirror-lines,
+    #appcontainer.visualizer-on .CodeMirror-gutters,
+    #appcontainer.visualizer-on .CodeMirror-gutter {
+      background: rgba(13,15,19,0.55) !important;
+      background-color: rgba(13,15,19,0.55) !important;
+    }
   </style>
   <div class="toolbar">
     <button id="startaudiobutton" onclick="startaudio()" disabled title="start synth">&#x25B6;</button>
@@ -187,7 +233,7 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
         right: 0px;
         width: 100%;
         height: 100%;
-        z-index: -10"></canvas>
+        z-index: 0"></canvas>
 
   <input id="timeindicator" type="range" value="0" min="0" max="180000" />
 
