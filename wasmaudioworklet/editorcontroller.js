@@ -139,7 +139,7 @@ export async function initEditor(componentRoot) {
         if (editorid === 'shadereditor') {
             try {
                 const se = componentRoot.querySelector('#shadereditor');
-                if (se) se.style.display = 'none';
+                if (se) se.style.setProperty('display', 'none', 'important');
             } catch (e) {}
             return;
         }
@@ -170,10 +170,18 @@ export async function initEditor(componentRoot) {
             const container = componentRoot.querySelector('#appcontainer');
             if (container) container.classList.toggle('shader-on', !!checked);
             const se = componentRoot.querySelector('#shadereditor');
-            if (se) se.style.display = 'none';
+            if (se) se.style.setProperty('display', 'none', 'important');
             if (checked && window.toggleVisualizer) window.toggleVisualizer(true);
             const cb = componentRoot.querySelector('#shadereditortogglecheckbox');
             if (cb) cb.checked = !!checked;
+        } catch (e) {}
+    };
+    const recalcEditorWidths = () => {
+        try {
+            const editors = componentRoot.querySelectorAll('.editor');
+            const visible = [];
+            editors.forEach(el => { if (el.style.display !== 'none') visible.push(el); });
+            if (visible.length) visible.forEach(el => { el.style.width = Math.round((1 / visible.length) * 100) + '%'; el.style.flex = '1 1 0'; el.style.minWidth = '0'; });
         } catch (e) {}
     };
     toggleEditors('presetsui', false);
