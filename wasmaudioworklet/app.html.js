@@ -12,6 +12,15 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
     #appcontainer.visualizer-on .editors { background: rgba(11,13,16,0.55) !important; }
     #appcontainer.visualizer-on .editor { background: rgba(13,15,19,0.55) !important; }
     #appcontainer.visualizer-on .CodeMirror { background: rgba(13,15,19,0.55) !important; }
+    #appcontainer.shader-on .editors,
+    #appcontainer.shader-on .editor,
+    #appcontainer.shader-on .CodeMirror,
+    #appcontainer.shader-on .CodeMirror-scroll,
+    #appcontainer.shader-on .CodeMirror-sizer,
+    #appcontainer.shader-on .CodeMirror-lines {
+      background: rgba(13,15,19,0.55) !important;
+      background-color: rgba(13,15,19,0.55) !important;
+    }
     /* Custom quality checkboxes */
     #appcontainer input[type="checkbox"] {
       -webkit-appearance: none;
@@ -112,6 +121,23 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
       background: rgba(13,15,19,0.55) !important;
       background-color: rgba(13,15,19,0.55) !important;
     }
+  
+    /* Virtual keyboard must stay readable */
+    #vkeyboardinputelement, #virtualkeyboard, input[placeholder="Virtual keyboard"], #virtualkeyboardinput {
+      color: #e6e8ec !important;
+      background: #1a1d24 !important;
+      opacity: 1 !important;
+      -webkit-text-fill-color: #e6e8ec !important;
+    }
+    #vkeyboardinputelement::placeholder, #virtualkeyboard::placeholder, input[placeholder="Virtual keyboard"]::placeholder, #virtualkeyboardinput::placeholder {
+      color: #c8cdd6 !important;
+      opacity: 1 !important;
+    }
+    #vkeyboardinputelement:disabled, #virtualkeyboard:disabled, input[placeholder="Virtual keyboard"]:disabled {
+      color: #e6e8ec !important;
+      opacity: 1 !important;
+      -webkit-text-fill-color: #e6e8ec !important;
+    }
   </style>
   <div class="toolbar">
     <button id="startaudiobutton" onclick="startaudio()" disabled title="start synth">&#x25B6;</button>
@@ -172,7 +198,7 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
       <span>presets</span>
     </label>
     <label title="shader">
-      <input type="checkbox" id="shadereditortogglecheckbox" onclick="toggleEditors('shadereditor', this.checked)" />
+      <input type="checkbox" id="shadereditortogglecheckbox" onclick="toggleBackgroundShader(this.checked)" />
       <span>shader</span>
     </label>
     <label title="faust dsp editor">

@@ -135,6 +135,14 @@ export async function initEditor(componentRoot) {
     };
 
     window.toggleEditors = (editorid, checked) => {
+        // Shader is background only, never a panel.
+        if (editorid === 'shadereditor') {
+            try {
+                const se = componentRoot.querySelector('#shadereditor');
+                if (se) se.style.display = 'none';
+            } catch (e) {}
+            return;
+        }
         componentRoot.getElementById(editorid).style.display = checked ? 'block' : 'none';
         const editors = componentRoot.querySelectorAll('.editor');
         let visibleEditors = [];
@@ -157,6 +165,17 @@ export async function initEditor(componentRoot) {
         }
     };
 
+    window.toggleBackgroundShader = (checked) => {
+        try {
+            const container = componentRoot.querySelector('#appcontainer');
+            if (container) container.classList.toggle('shader-on', !!checked);
+            const se = componentRoot.querySelector('#shadereditor');
+            if (se) se.style.display = 'none';
+            if (checked && window.toggleVisualizer) window.toggleVisualizer(true);
+            const cb = componentRoot.querySelector('#shadereditortogglecheckbox');
+            if (cb) cb.checked = !!checked;
+        } catch (e) {}
+    };
     toggleEditors('presetsui', false);
     // Faust editor stays hidden until the toggle or a populated dropdown shows it.
     toggleEditors('fausteditor', false);

@@ -287,3 +287,24 @@ input[type="checkbox"] { accent-color: auto; }
       background: rgba(13,15,19,0.55) !important;
       background-color: rgba(13,15,19,0.55) !important;
     }
+
+/* Virtual keyboard must stay readable */
+
+    /* Virtual keyboard must stay readable */
+    #vkeyboardinputelement, #virtualkeyboard, input[placeholder="Virtual keyboard"], #virtualkeyboardinput {
+      color: #e6e8ec !important;
+      background: #1a1d24 !important;
+      opacity: 1 !important;
+      -webkit-text-fill-color: #e6e8ec !important;
+    }
+    #vkeyboardinputelement::placeholder, #virtualkeyboard::placeholder, input[placeholder="Virtual keyboard"]::placeholder, #virtualkeyboardinput::placeholder {
+      color: #c8cdd6 !important;
+      opacity: 1 !important;
+    }
+    #vkeyboardinputelement:disabled, #virtualkeyboard:disabled, input[placeholder="Virtual keyboard"]:disabled {
+      color: #e6e8ec !important;
+      opacity: 1 !important;
+      -webkit-text-fill-color: #e6e8ec !important;
+    }
+
+#appcontainer.shader-on .editors, #appcontainer.shader-on .editor, #appcontainer.shader-on .CodeMirror { background: rgba(13,15,19,0.55) !important; background-color: rgba(13,15,19,0.55) !important; }
