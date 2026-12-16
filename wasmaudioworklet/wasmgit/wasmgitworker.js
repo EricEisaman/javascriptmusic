@@ -80,7 +80,14 @@ const lgPromise = (async () => {
 })();
 
 function ensureChdir(dir) {
-  FS.chdir(dir);
+  // JSPI MEMFS throws ENOENT for a missing dir (WasmFS silently fell back
+  // to root). Clone targets do not exist yet, so never throw here —
+  // fall back to /opfs and let the git command create its target.
+  try {
+    FS.chdir(dir);
+  } catch (e) {
+    try { FS.chdir(OPFS_MOUNT); } catch (_) {}
+  }
 }
 
 async function callMainInDir(args) {
