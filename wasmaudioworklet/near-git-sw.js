@@ -63,14 +63,33 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
-    if (!url.pathname.includes('/near-repo/')) return;
-
-    event.respondWith(
-        handleGitRequest(event.request, url).catch(err => {
-            console.error('[near-git-sw] error handling', url.pathname, err);
-            return new Response('Service worker error: ' + err.message, { status: 500 });
-        })
-    );
+    if (url.pathname.includes('/near-repo/')) {
+        event.respondWith(
+            handleGitRequest(event.request, url).catch(err => {
+                console.error('[near-git-sw] error handling', url.pathname, err);
+                return new Response('Service worker error: ' + err.message, { status: 500 });
+            })
+        );
+        return;
+    }
+    // GitHub Pages cannot send COOP/COEP headers, so add them here for
+    // navigations. Without them crossOriginIsolated is false and
+    // SharedArrayBuffer (used by lg2_opfs.js) cannot be transferred.
+    // Only the document needs these headers; same-origin subresources
+    // are allowed by COEP require-corp without extra headers.
+    if (event.request.mode === 'navigate') {
+        event.respondWith((async () => {
+            const res = await fetch(event.request);
+            const headers = new Headers(res.headers);
+            headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+            headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+            return new Response(res.body, {
+                status: res.status,
+                statusText: res.statusText,
+                headers,
+            });
+        })());
+    }
 });
 
 async function handleGitRequest(request, url) {
