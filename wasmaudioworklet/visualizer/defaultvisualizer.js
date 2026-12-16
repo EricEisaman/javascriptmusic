@@ -4,6 +4,7 @@ const fragmentShaderSource = `
 precision mediump float;
 uniform vec2 resolution;
 uniform float uTime;
+uniform float uLevel;
 void main() {
     vec2 uv = gl_FragCoord.xy / resolution;
     vec2 p = uv - 0.5;
@@ -21,6 +22,8 @@ void main() {
     col = mix(col, hi, pow(plasma, 3.0) * 0.35);
     col += vec3(0.15, 0.25, 0.55) * barGlow;
     col *= vig;
+    col *= (0.55 + uLevel * 1.1);
+    col += vec3(0.10, 0.20, 0.45) * uLevel * plasma;
     col += 0.012 * sin(uv.y * resolution.y * 1.5 + t * 10.0);
     gl_FragColor = vec4(col, 1.0);
 }`;
@@ -40,8 +43,15 @@ let currentTimeSeconds;
 let useDefaultVisualizer = true;
 let timeUniformLocation = null;
 let resolutionUniformLocation = null;
+let levelUniformLocation = null;
 let visualizerProgram = null;
+let visualizerPositionLocation = null;
+let backgroundBuffer = null;
+let noteBuffer = null;
+let currentLevel = 0;
 const visualizerStartTime = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+
+const backgroundPositions = new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, 1, 0]);
 
 const positions = new Float32Array(128 * 9);
 export function clearPositions() {
@@ -67,6 +77,11 @@ export async function initVisualizer(componentRoot) {
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     setupShaders();
+    if (useDefaultVisualizer && !animationFrameRequest) {
+        animationFrameRequest = requestAnimationFrame(repaint);
+    }
+    const appContainer = componentRoot.querySelector("#appcontainer");
+    if (appContainer) appContainer.classList.add('visualizer-on');
 }
 
 function setupShaders() {
@@ -98,24 +113,24 @@ function setupShaders() {
     gl.useProgram(program);
     resolutionUniformLocation = gl.getUniformLocation(program, "resolution");
     timeUniformLocation = gl.getUniformLocation(program, "uTime");
+    levelUniformLocation = gl.getUniformLocation(program, "uLevel");
     if (resolutionUniformLocation) {
         gl.uniform2f(resolutionUniformLocation, gl.canvas.width || 1, gl.canvas.height || 1);
     }
     if (timeUniformLocation) {
         gl.uniform1f(timeUniformLocation, 0.0);
     }
-    var positionAttributeLocation = gl.getAttribLocation(program, "a_position");
-    var positionBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    if (levelUniformLocation) {
+        gl.uniform1f(levelUniformLocation, 0.0);
+    }
+    visualizerPositionLocation = gl.getAttribLocation(program, "a_position");
+    backgroundBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, backgroundBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, backgroundPositions, gl.STATIC_DRAW);
+    noteBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, noteBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-    var size = 3;
-    var type = gl.FLOAT;
-    var normalize = false;
-    var stride = 0;
-    var offset = 0;
-    gl.vertexAttribPointer(positionAttributeLocation, size, type, normalize, stride, offset);
-    gl.enableVertexAttribArray(positionAttributeLocation);
+    gl.enableVertexAttribArray(visualizerPositionLocation);
 }
 
 function repaint() {
@@ -135,6 +150,16 @@ function repaint() {
             positions[levelIndex] -= 0.02;
         }
     }
+    let sum = 0;
+    let count = 0;
+    for (let n = 0; n < 128; n++) {
+        if (targetNoteStates[n] > -1) {
+            sum += (targetNoteStates[n] + 1) / 2;
+            count++;
+        }
+    }
+    const targetLevel = count ? sum / count : 0;
+    currentLevel += (targetLevel - currentLevel) * 0.2;
     if (visualizerProgram) gl.useProgram(visualizerProgram);
     if (resolutionUniformLocation) {
         gl.uniform2f(resolutionUniformLocation, gl.canvas.width || 1, gl.canvas.height || 1);
@@ -143,8 +168,20 @@ function repaint() {
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
         gl.uniform1f(timeUniformLocation, now - visualizerStartTime);
     }
-    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
-    gl.drawArrays(gl.TRIANGLES, 0, positions.length / 3);
+    if (levelUniformLocation) {
+        gl.uniform1f(levelUniformLocation, currentLevel);
+    }
+    if (backgroundBuffer) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, backgroundBuffer);
+        gl.vertexAttribPointer(visualizerPositionLocation, 3, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+    if (noteBuffer) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, noteBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+        gl.vertexAttribPointer(visualizerPositionLocation, 3, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, positions.length / 3);
+    }
     animationFrameRequest = requestAnimationFrame(repaint);
 }
 

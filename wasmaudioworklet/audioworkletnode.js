@@ -240,6 +240,10 @@ export function initAudioWorkletNode(componentRoot) {
     }
 
     window.toggleVisualizer = (status) => {
+        try {
+            const appContainer = document.querySelector('app-javascriptmusic')?.shadowRoot?.getElementById('appcontainer');
+            if (appContainer) appContainer.classList.toggle('visualizer-on', !!status);
+        } catch (e) {}
         if (status) {
             setUseDefaultVisualizer(true);
         } else {

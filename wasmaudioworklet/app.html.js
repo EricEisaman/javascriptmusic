@@ -4,6 +4,69 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
 <link rel="stylesheet" type="text/css" href="codemirror-monokai.css">
 <link rel="stylesheet" type="text/css" href="style.css">
 <div id="appcontainer">
+  <style>
+    .toolbar, .subtoolbar { display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 6px; overflow-x: auto; white-space: nowrap; }
+    .toolbar label, .subtoolbar label { display: inline-flex !important; align-items: center; gap: 6px; color: #e6e8ec !important; font-size: 13px; white-space: nowrap !important; flex-shrink: 0; }
+    .toolbar label span, .subtoolbar label span { display: inline !important; color: inherit !important; }
+    .toolbar button, .subtoolbar button, .toolbar input, .subtoolbar input, .toolbar select, .subtoolbar select { flex-shrink: 0; }
+    #appcontainer.visualizer-on .editors { background: rgba(11,13,16,0.55) !important; }
+    #appcontainer.visualizer-on .editor { background: rgba(13,15,19,0.55) !important; }
+    #appcontainer.visualizer-on .CodeMirror { background: rgba(13,15,19,0.55) !important; }
+    /* Custom quality checkboxes */
+    #appcontainer input[type="checkbox"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      min-height: 18px;
+      margin: 0;
+      padding: 0;
+      border-radius: 5px;
+      border: 1.5px solid #3a3f4a;
+      background: #1a1d24;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.45);
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      vertical-align: middle;
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+    #appcontainer input[type="checkbox"]:hover {
+      border-color: #6b7280;
+      background: #22262f;
+    }
+    #appcontainer input[type="checkbox"]:active {
+      transform: scale(0.94);
+    }
+    #appcontainer input[type="checkbox"]:checked {
+      background: linear-gradient(135deg, #4f7cff 0%, #7a5cff 100%);
+      border-color: transparent;
+      box-shadow: 0 2px 8px rgba(79,124,255,0.35), inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    #appcontainer input[type="checkbox"]:checked::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 10px;
+      height: 6px;
+      border-left: 2.2px solid #fff;
+      border-bottom: 2.2px solid #fff;
+      transform: translate(-50%, -60%) rotate(-45deg);
+    }
+    #appcontainer input[type="checkbox"]:focus-visible {
+      outline: 2px solid #4f7cff;
+      outline-offset: 2px;
+    }
+    #appcontainer input[type="checkbox"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .toolbar label:hover input[type="checkbox"], .subtoolbar label:hover input[type="checkbox"] {
+      border-color: #6b7280;
+    }
+  </style>
   <div class="toolbar">
     <button id="startaudiobutton" onclick="startaudio()" disabled title="start synth">&#x25B6;</button>
     <button id="stopaudiobutton" onclick="stopaudio()" title="stop synth" style="display: none">&#9724;</button>
@@ -26,14 +89,14 @@ export default /*html*/ `<link rel="stylesheet" href="https://cdnjs.cloudflare.c
     &nbsp;
 
     <label title="toggle screen and audio capture">
-      <input id="toggleSongPlayCheckbox" type="checkbox" onclick="toggleCapture(this.checked)" />
+      <input id="toggleCaptureCheckbox" type="checkbox" onclick="toggleCapture(this.checked)" />
       <span>capture</span>
     </label>
 
     &nbsp;
 
     <label title="toggle visualizer">
-      <input id="toggleVisualizerCheckbox" type="checkbox" onclick="toggleVisualizer(this.checked)" />
+      <input id="toggleVisualizerCheckbox" type="checkbox" checked onclick="toggleVisualizer(this.checked)" />
       <span>visualizer</span>
     </label>
 
