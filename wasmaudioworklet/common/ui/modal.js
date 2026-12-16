@@ -62,7 +62,7 @@ export async function modalPrompt(title, label, defaultValue = '') {
     <h3>${title}</h3>
     <p>${label}</p>
     <p><input id="modal-prompt-input" type="text" value="${safeDefault}"
-        style="font-family: monospace; font-size: 18px; padding: 8px; min-width: 320px; background: #cfc; color: #050; border: 1px solid #4a4; border-radius: 4px;"
+        style="font-family: monospace; font-size: 18px; padding: 8px; min-width: 320px; background: #0b0d10; color: #e6e8ec; border: 1px solid #2a2f3a; border-radius: 4px;"
         onkeydown="if (event.key === 'Enter') { getRootNode().result(this.value); event.preventDefault(); } else if (event.key === 'Escape') { getRootNode().result(null); event.preventDefault(); }" /></p>
     <p>
         <button onclick="getRootNode().result(null)">Cancel</button>

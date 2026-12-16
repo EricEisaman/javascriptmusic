@@ -578,16 +578,43 @@ export async function repoHasChanges() {
 }
 
 export async function getConfig() {
-    const config = await readfile(CONFIG_FILE);
-    if (config) {
-        return JSON.parse(config);
-    } else {
-        return [];
+    try {
+        const config = await readfile(CONFIG_FILE);
+        if (config) {
+            const parsed = JSON.parse(config);
+            if (!Array.isArray(parsed.allsongs)) parsed.allsongs = [];
+            return parsed;
+        }
+    } catch (e) {
+        // ENOENT 44 = no config file yet (fresh workspace / single-song repo).
+        // Fall through to the inferred config instead of throwing.
+        const msg = String((e && e.message) || e);
+        if (!msg.includes('44') && !msg.toLowerCase().includes('no such') && !msg.toLowerCase().includes('enoent')) {
+            console.warn('getConfig read failed, using inferred config', e);
+        }
+    }
+    try {
+        const dircontents = await callAndWaitForWorker({ command: 'dir' });
+        const names = (Array.isArray(dircontents) ? dircontents : []).filter(n => typeof n === 'string');
+        const synthfilename = names.find(n => n.endsWith('.ts')) || names.find(n => n.endsWith('.xml')) || names.find(n => n.endsWith('.dsp')) || '';
+        const fragmentshader = names.find(n => n.endsWith('.glsl')) || '';
+        const songFiles = names.filter(n => n.endsWith('.js') && !n.includes('wasmgit') && !n.startsWith('.'));
+        const allsongs = songFiles.map(name => ({
+            name: name.replace(/\.js$/, '').replace(/_/g, ' '),
+            songfilename: name,
+            synthfilename,
+            fragmentshader
+        }));
+        return { songfilename: songFiles[0] || '', synthfilename, fragmentshader, allsongs };
+    } catch (e2) {
+        console.warn('getConfig inferred fallback failed', e2);
+        return { songfilename: '', synthfilename: '', fragmentshader: '', allsongs: [] };
     }
 }
 
 export async function listSongs() {
-    return await getConfig().then(c => c.allsongs);
+    const c = await getConfig();
+    return c.allsongs || [];
 }
 
 // `includeDirs` appends directory paths with a trailing slash, so a caller that
@@ -604,8 +631,13 @@ export async function listfiles(prefix = '', { includeGit = false, includeDirs =
 }
 
 export async function changeCurrentSong(songNdx) {
-    const config = JSON.parse(await readfile(CONFIG_FILE));
-    Object.assign(config, config.allsongs[songNdx]);
+    const ndx = Number(songNdx);
+    const config = await getConfig();
+    const songs = config.allsongs || [];
+    if (!songs.length || Number.isNaN(ndx) || ndx < 0 || ndx >= songs.length) {
+        throw new Error(`changeCurrentSong: song index ${songNdx} out of range (0..${songs.length - 1})`);
+    }
+    Object.assign(config, songs[ndx]);
     await writefileandstage(CONFIG_FILE, JSON.stringify(config, null, 1));
     remoteSyncListeners.forEach(async remoteSyncListener => remoteSyncListener(await callAndWaitForWorker({ command: 'dir' })));
 }
@@ -675,10 +707,20 @@ customElements.define('wasmgit-ui',
 
             switchSongButton = this.shadowRoot.getElementById('switchSongButton');
             switchSongButton.addEventListener('click', async () => {
-                const config = await getConfig();
-                const songs = config.allsongs;
-                const currentSelectedSongNdx = songs.findIndex(song => song.songfilename == config.songfilename);
-                const selectedSongNdx = await modal(`<h3>Switch to another song</h3>                
+                try {
+                    const config = await getConfig();
+                    let songs = config.allsongs || [];
+                    if (!songs.length) {
+                        const dircontents = await callAndWaitForWorker({ command: 'dir' });
+                        const names = (Array.isArray(dircontents) ? dircontents : []).filter(n => typeof n === 'string' && n.endsWith('.js') && !n.includes('wasmgit'));
+                        songs = names.map(name => ({ name: name.replace(/\.js$/, ''), songfilename: name, synthfilename: config.synthfilename || '', fragmentshader: config.fragmentshader || '' }));
+                    }
+                    if (!songs.length) {
+                        await modal(`<h3>No songs found</h3><p>This repo has no song files yet.</p><p><button onclick="getRootNode().result(null)">OK</button></p>`);
+                        return;
+                    }
+                    const currentSelectedSongNdx = songs.findIndex(song => song.songfilename == config.songfilename);
+                    const selectedSongNdx = await modal(`<h3>Switch to another song</h3>
                     <p>
                     <select id="songselect">
                         ${songs.map((song, ndx) => `<option value="${ndx}" ${currentSelectedSongNdx==ndx ? 'selected' : ''}>${song.name}</option>`)}
@@ -687,8 +729,15 @@ customElements.define('wasmgit-ui',
                     <button onclick="getRootNode().result(null)">Cancel</button>
                     <button id="songSelectOkButton" onclick="getRootNode().result(getRootNode().querySelector('#songselect').value)">Ok</button>
                 `);
-                if (selectedSongNdx != null) {
-                    await changeCurrentSong(selectedSongNdx);                    
+                    if (selectedSongNdx != null && selectedSongNdx !== '') {
+                        await changeCurrentSong(parseInt(selectedSongNdx, 10));
+                    }
+                } catch (e) {
+                    console.error('Songs failed', e);
+                    try {
+                        const safe = String((e && e.message) || e).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+                        await modal(`<h3>Songs failed</h3><p>${safe}</p><p><button onclick="getRootNode().result(null)">Dismiss</button></p>`);
+                    } catch (e2) { /* modal itself failed, error already logged */ }
                 }
             });
             // Identity is shown only once you HAVE signed in. There is nothing

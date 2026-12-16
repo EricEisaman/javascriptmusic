@@ -57,6 +57,34 @@ async function loadCodeMirror() {
 
 let webassemblySynthUpdated = false;
 
+// JSHint 2.9.6 has no top-level await, so lint the song inside an async
+// wrapper and shift errors back to the original lines. Without this, the
+// valid default song `await createTrack(...)` is flagged as
+// "Expected an assignment or function call" + "Missing semicolon."
+// Real syntax errors still surface, mapped to the correct line.
+function songLintAnnotations(text) {
+    try {
+        const wrapped = "async function __songLintWrapper(){\n" + text + "\n}";
+        const hasJSHint = typeof window !== 'undefined' && window.JSHINT;
+        if (!hasJSHint) return [];
+        hasJSHint(wrapped, { esversion: 8, elision: true, undef: false });
+        const errors = (hasJSHint.errors || []).filter(Boolean);
+        const wrappedLineCount = wrapped.split("\n").length;
+        return errors.filter(e => e.line > 1 && e.line < wrappedLineCount).map(e => {
+            const line = e.line - 2;
+            const ch = Math.max(0, (e.character || 1) - 1);
+            return {
+                from: CodeMirror.Pos(line, ch),
+                to: CodeMirror.Pos(line, ch + 1),
+                message: e.reason,
+                severity: "error"
+            };
+        });
+    } catch (e) {
+        return [];
+    }
+}
+
 export async function initEditor(componentRoot) {
     toggleSpinner(true);
     await loadCodeMirror();
@@ -68,8 +96,7 @@ export async function initEditor(componentRoot) {
         lineNumbers: true,
         gutters: ["CodeMirror-lint-markers"],
         lint: {
-            'esversion': 6,
-            'elision': true
+            getAnnotations: songLintAnnotations
         }
     });
 
